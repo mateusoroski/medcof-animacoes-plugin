@@ -74,10 +74,21 @@ const S = {
 
 /* ---------- exibição ---------- */
 // script injetado na animação para caber no quadro sem barras de rolagem
-const FIT_JS = `<script>(function(){function fit(){var d=document.documentElement,b=document.body;
- b.style.transform="";b.style.transformOrigin="0 0";var w=Math.max(d.scrollWidth,b.scrollWidth),h=Math.max(d.scrollHeight,b.scrollHeight);
- var s=Math.min(innerWidth/w,innerHeight/h);if(s<1||s>1.02){b.style.transform="scale("+s+")";b.style.width=(100/s)+"%";}
- d.style.overflow="hidden";}addEventListener("load",function(){setTimeout(fit,60)});addEventListener("resize",fit);})();<\/script>`;
+const FIT_JS = `<script>(function(){
+ var d=document.documentElement,b=document.body;
+ function fit(){
+  b.style.transform="none";b.style.width="";b.style.margin="0";d.style.overflow="hidden";
+  /* tamanho natural do conteúdo, sem rolagem */
+  var w=Math.max(d.scrollWidth,b.scrollWidth,b.offsetWidth),h=Math.max(d.scrollHeight,b.scrollHeight,b.offsetHeight);
+  var s=Math.min(innerWidth/w,innerHeight/h);
+  var ox=Math.max(0,(innerWidth-w*s)/2),oy=Math.max(0,(innerHeight-h*s)/2);
+  b.style.width=w+"px";b.style.transformOrigin="0 0";
+  b.style.transform="translate("+ox+"px,"+oy+"px) scale("+s+")";
+ }
+ addEventListener("load",function(){fit();setTimeout(fit,150);setTimeout(fit,800);
+   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);});
+ addEventListener("resize",fit);
+})();<\/script>`;
 
 function showAnim(html, url, fit){
   const f = $("frame");
