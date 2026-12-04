@@ -1,3 +1,20 @@
+/* compatibilidade: se o PowerPoint ainda usar uma player.html antiga em cache, cria o que faltar */
+(function ensureUI(){
+  if (!document.getElementById("bg")) {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = '<label style="font-size:13px">Cor de fundo do slide <input type="color" id="bg" value="#FFFFFF"></label>';
+    const msg = document.getElementById("msg"); msg ? msg.parentNode.insertBefore(row, msg) : document.getElementById("setup").appendChild(row);
+  }
+  if (!document.getElementById("editbox")) {
+    const st = document.createElement("style");
+    st.textContent = '#editbox{position:absolute;inset:6px;border:3px dashed #C70912;border-radius:10px;pointer-events:none;display:none;z-index:4}' +
+      '#editbox span{position:absolute;left:10px;top:-3px;transform:translateY(-50%);background:#fff;color:#C70912;font-size:11px;font-weight:700;padding:0 6px;white-space:nowrap}';
+    document.head.appendChild(st);
+    const d = document.createElement("div"); d.id = "editbox";
+    d.innerHTML = "<span>Para mover: arraste pela borda do quadro · ou Página Inicial › Organizar › Painel de Seleção e use as setas</span>";
+    document.body.appendChild(d);
+  }
+})();
 const KEY_HTML = "medcof_html_gz";   // HTML comprimido (gzip, base64) guardado no .pptx
 const KEY_URL  = "medcof_url";       // alternativa: animação da biblioteca online
 const KEY_FIT  = "medcof_fit";
