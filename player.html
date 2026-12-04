@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=Edge">
+<title>Animações MedCof</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#fff;font-family:Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#262626}
+  #frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:#fff}
+  #setup{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:#F8F8F8}
+  #setup h1{margin:0;font-size:20px;color:#C70912}
+  #setup p{margin:0;font-size:13px;color:#595959;max-width:460px;line-height:1.45}
+  .btn{font:inherit;font-size:14px;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;background:#051875;color:#fff}
+  .btn.sec{background:#fff;color:#051875;border:1px solid #051875}
+  select{font:inherit;font-size:14px;padding:7px;border-radius:8px;border:1px solid #BFBFBF;max-width:360px}
+  #gear{position:absolute;right:6px;top:6px;z-index:5;display:none;font-size:12px;padding:5px 9px;opacity:.85}
+  #msg{font-size:12px;color:#9A0000;min-height:16px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<iframe id="frame" allow="autoplay; fullscreen"></iframe>
+<button id="gear" class="btn sec">Trocar animação</button>
+
+<div id="setup">
+  <h1>Animações MedCof</h1>
+  <p>Escolha o arquivo .html da animação. Ele fica guardado <b>dentro desta apresentação</b>:
+     ao abrir o .pptx em outro computador com o plugin, a animação vai junto.</p>
+  <div class="row">
+    <button id="pick" class="btn">Escolher arquivo HTML…</button>
+    <input id="file" type="file" accept=".html,.htm,text/html" hidden>
+  </div>
+  <div class="row" id="libRow" style="display:none">
+    <span style="font-size:13px;color:#595959">ou da biblioteca:</span>
+    <select id="lib"></select>
+    <button id="useLib" class="btn sec">Usar</button>
+  </div>
+  <div class="row">
+    <label style="font-size:13px"><input type="checkbox" id="fit" checked> Ajustar ao tamanho do quadro</label>
+  </div>
+  <div id="msg"></div>
+  <button id="cancel" class="btn sec" style="display:none">Cancelar</button>
+</div>
+
+<script>
+const KEY_HTML = "medcof_html_gz";   // HTML comprimido (gzip, base64) guardado no .pptx
+const KEY_URL  = "medcof_url";       // alternativa: animação da biblioteca online
+const KEY_FIT  = "medcof_fit";
+const $ = id => document.getElementById(id);
+let inOffice = false, hasAnim = false;
+
+/* ---------- compressão ---------- */
+async function gz(str){
+  const cs = new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"));
+  const buf = new Uint8Array(await new Response(cs).arrayBuffer());
+  let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function gunz(b64){
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const ds = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(ds).text();
+}
+
+/* ---------- configurações (guardadas no .pptx, por instância do plugin) ---------- */
+const S = {
+  get(k){ return inOffice ? Office.context.document.settings.get(k) : JSON.parse(localStorage.getItem(k) || "null"); },
+  set(k,v){ inOffice ? Office.context.document.settings.set(k,v) : localStorage.setItem(k, JSON.stringify(v)); },
+  del(k){ inOffice ? Office.context.document.settings.remove(k) : localStorage.removeItem(k); },
+  save(){ return new Promise((res, rej) => { if (!inOffice) return res();
+    Office.context.document.settings.saveAsync(r => r.status === Office.AsyncResultStatus.Succeeded ? res() : rej(r.error)); }); }
+};
+
+/* ---------- exibição ---------- */
+// script injetado na animação para caber no quadro sem barras de rolagem
+const FIT_JS = `<script>(function(){function fit(){var d=document.documentElement,b=document.body;
+ b.style.transform="";b.style.transformOrigin="0 0";var w=Math.max(d.scrollWidth,b.scrollWidth),h=Math.max(d.scrollHeight,b.scrollHeight);
+ var s=Math.min(innerWidth/w,innerHeight/h);if(s<1||s>1.02){b.style.transform="scale("+s+")";b.style.width=(100/s)+"%";}
+ d.style.overflow="hidden";}addEventListener("load",function(){setTimeout(fit,60)});addEventListener("resize",fit);})();<\/script>`;
+
+function showAnim(html, url, fit){
+  const f = $("frame");
+  if (url){ f.removeAttribute("srcdoc"); f.src = url; }
+  else { f.removeAttribute("src"); f.srcdoc = fit ? html.replace(/<\/body>/i, FIT_JS + "</body>") + (/<\/body>/i.test(html) ? "" : FIT_JS) : html; }
+  f.style.display = "block"; $("setup").style.display = "none"; hasAnim = true;
+  setTimeout(() => { try { f.focus(); } catch(e){} }, 300);   // teclas (espaço, setas) vão para a animação
+}
+function showSetup(){ $("setup").style.display = "flex"; $("cancel").style.display = hasAnim ? "inline-block" : "none"; }
+
+async function load(){
+  const fit = S.get(KEY_FIT) !== false;
+  $("fit").checked = fit;
+  const url = S.get(KEY_URL), b64 = S.get(KEY_HTML);
+  if (b64) showAnim(await gunz(b64), null, fit);
+  else if (url) showAnim(null, url, fit);
+  else showSetup();
+}
+
+/* ---------- escolha de animação ---------- */
+$("pick").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  $("msg").textContent = "Gravando na apresentação…";
+  try {
+    const html = await file.text(), b64 = await gz(html);
+    S.set(KEY_HTML, b64); S.del(KEY_URL); S.set(KEY_FIT, $("fit").checked);
+    await S.save();
+    $("msg").textContent = "";
+    showAnim(html, null, $("fit").checked);
+  } catch (err) {
+    $("msg").textContent = "Não foi possível guardar no arquivo (" + (err && err.message || err) + "). Arquivo grande demais? Use a biblioteca.";
+  }
+  e.target.value = "";
+};
+$("useLib").onclick = async () => {
+  const url = new URL($("lib").value, location.href).href;
+  S.set(KEY_URL, url); S.del(KEY_HTML); S.set(KEY_FIT, $("fit").checked);
+  await S.save(); showAnim(null, url, false);
+};
+$("cancel").onclick = () => { $("setup").style.display = "none"; };
+$("gear").onclick = showSetup;
+
+// biblioteca opcional: anims/index.json = [{"nome": "...", "arquivo": "anims/x.html"}]
+fetch("anims/index.json").then(r => r.ok ? r.json() : []).then(list => {
+  if (!list.length) return;
+  list.forEach(a => { const o = document.createElement("option"); o.value = a.arquivo; o.textContent = a.nome; $("lib").appendChild(o); });
+  $("libRow").style.display = "flex";
+}).catch(() => {});
+
+/* ---------- botão "Trocar" só no modo de edição, nunca na apresentação ---------- */
+function updateGear(view){ $("gear").style.display = (view === "edit") ? "block" : "none"; }
+
+if (window.Office) {
+  Office.onReady(info => {
+    inOffice = !!info.host;
+    if (inOffice) {
+      Office.context.document.getActiveViewAsync(r => updateGear(r.value));
+      Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => updateGear(e.activeView));
+    } else { $("gear").style.display = "block"; }
+    load();
+  });
+} else { $("gear").style.display = "block"; load(); }
+</script>
+</body>
+</html>
