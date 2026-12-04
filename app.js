@@ -29,7 +29,7 @@ const S = {
 /* ---------- exibição ---------- */
 // script injetado na animação para caber no quadro sem barras de rolagem
 const NOSCROLL = "<style>html,body{overflow:hidden!important}</style>";
-let fitOn = true;
+let fitOn = true, PAD = 0;   // PAD: margem visível no modo de edição (para pegar e mover o quadro)
 
 /* Dimensiona o iframe no tamanho natural do conteúdo e escala o iframe inteiro (por fora),
    centralizado. Assim o documento interno nunca tem o que rolar, em qualquer motor (WebKit/Edge). */
@@ -38,7 +38,7 @@ function fitFrame(){
   if (!fitOn){ f.style.transform=""; f.style.width="100%"; f.style.height="100%"; return; }
   let doc; try { doc = f.contentDocument; } catch(e){ doc = null; }
   if (!doc || !doc.documentElement) return;
-  const W = innerWidth, H = innerHeight;
+  const W = innerWidth - 2*PAD, H = innerHeight - 2*PAD;
   f.style.transform = ""; f.style.width = W + "px"; f.style.height = H + "px";
   const de = doc.documentElement, bd = doc.body || de;
   let w = Math.max(de.scrollWidth, bd.scrollWidth, W), h = Math.max(de.scrollHeight, bd.scrollHeight);
@@ -46,7 +46,7 @@ function fitFrame(){
   w = Math.max(de.scrollWidth, bd.scrollWidth, w); h = Math.max(de.scrollHeight, bd.scrollHeight, h);
   f.style.width = w + "px"; f.style.height = h + "px";
   const s = Math.min(W / w, H / h);
-  const ox = (W - w * s) / 2, oy = (H - h * s) / 2;
+  const ox = PAD + (W - w * s) / 2, oy = PAD + (H - h * s) / 2;
   f.style.transformOrigin = "0 0";
   f.style.transform = `translate(${ox}px,${oy}px) scale(${s})`;
 }
@@ -68,6 +68,7 @@ function showAnim(html, url, fit){
 function showSetup(){ $("setup").style.display = "flex"; $("cancel").style.display = hasAnim ? "inline-block" : "none"; }
 
 async function load(){
+  applyBg(S.get("medcof_bg") || "#FFFFFF"); $("bg").value = S.get("medcof_bg") || "#FFFFFF";
   const fit = S.get(KEY_FIT) !== false;
   $("fit").checked = fit;
   const url = S.get(KEY_URL), b64 = S.get(KEY_HTML);
@@ -83,7 +84,7 @@ $("file").onchange = async e => {
   $("msg").textContent = "Gravando na apresentação…";
   try {
     const html = await file.text(), b64 = await gz(html);
-    S.set(KEY_HTML, b64); S.del(KEY_URL); S.set(KEY_FIT, $("fit").checked);
+    S.set(KEY_HTML, b64); S.del(KEY_URL); S.set(KEY_FIT, $("fit").checked); S.set("medcof_bg", $("bg").value); applyBg($("bg").value);
     await S.save();
     $("msg").textContent = "";
     showAnim(html, null, $("fit").checked);
@@ -94,7 +95,7 @@ $("file").onchange = async e => {
 };
 $("useLib").onclick = async () => {
   const url = new URL($("lib").value, location.href).href;
-  S.set(KEY_URL, url); S.del(KEY_HTML); S.set(KEY_FIT, $("fit").checked);
+  S.set(KEY_URL, url); S.del(KEY_HTML); S.set(KEY_FIT, $("fit").checked); S.set("medcof_bg", $("bg").value); applyBg($("bg").value);
   await S.save(); showAnim(null, url, $("fit").checked);
 };
 $("cancel").onclick = () => { $("setup").style.display = "none"; };
@@ -108,7 +109,14 @@ fetch("anims/index.json").then(r => r.ok ? r.json() : []).then(list => {
 }).catch(() => {});
 
 /* ---------- botão "Trocar" só no modo de edição, nunca na apresentação ---------- */
-function updateGear(view){ $("gear").style.display = (view === "edit") ? "block" : "none"; }
+function updateGear(view){
+  const edit = view === "edit";
+  $("gear").style.display = edit ? "block" : "none";
+  $("editbox").style.display = edit ? "block" : "none";     // moldura de edição; some na apresentação
+  PAD = edit ? 26 : 0; fitFrame();
+}
+/* fundo do player = cor do slide (cobre a "foto" estática que o PowerPoint guarda do suplemento) */
+function applyBg(c){ document.documentElement.style.background = c; document.body.style.background = c; }
 
 if (window.Office) {
   Office.onReady(info => {
@@ -120,3 +128,5 @@ if (window.Office) {
     load();
   });
 } else { $("gear").style.display = "block"; load(); }
+
+$("bg").oninput = async e => { applyBg(e.target.value); S.set("medcof_bg", e.target.value); try{ await S.save(); }catch(_){} };

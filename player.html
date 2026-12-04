@@ -6,7 +6,7 @@
 <title>Animações MedCof</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#262626}
+  html,body{margin:0;height:100%;overflow:hidden;background:#FFFFFF;font-family:Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#262626}
   #frame{position:absolute;left:0;top:0;width:100%;height:100%;border:0;display:none;background:transparent}
   #setup{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:#F8F8F8}
   #setup h1{margin:0;font-size:20px;color:#C70912}
@@ -15,6 +15,8 @@
   .btn.sec{background:#fff;color:#051875;border:1px solid #051875}
   select{font:inherit;font-size:14px;padding:7px;border-radius:8px;border:1px solid #BFBFBF;max-width:360px}
   #gear{position:absolute;right:6px;top:6px;z-index:5;display:none;font-size:12px;padding:5px 9px;opacity:.85}
+  #editbox{position:absolute;inset:6px;border:3px dashed #C70912;border-radius:10px;pointer-events:none;display:none;z-index:4}
+  #editbox span{position:absolute;left:10px;top:-3px;transform:translateY(-50%);background:#fff;color:#C70912;font-size:11px;font-weight:700;padding:0 6px;white-space:nowrap}
   #msg{font-size:12px;color:#9A0000;min-height:16px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 </style>
@@ -22,6 +24,7 @@
 <body>
 <iframe id="frame" allow="autoplay; fullscreen" allowtransparency="true"></iframe>
 <button id="gear" class="btn sec">Trocar animação</button>
+<div id="editbox"><span>Para mover: arraste pela borda do quadro · ou Página Inicial › Organizar › Painel de Seleção e use as setas</span></div>
 
 <div id="setup">
   <h1>Animações MedCof</h1>
@@ -39,6 +42,7 @@
   <div class="row">
     <label style="font-size:13px"><input type="checkbox" id="fit" checked> Ajustar ao tamanho do quadro</label>
   </div>
+  <div class="row"><label style="font-size:13px">Cor de fundo do slide <input type="color" id="bg" value="#FFFFFF"></label></div>
   <div id="msg"></div>
   <button id="cancel" class="btn sec" style="display:none">Cancelar</button>
 </div>
